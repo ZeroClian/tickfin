@@ -3,6 +3,8 @@ import Foundation
 /// Shanghai A-share continuous trading sessions; scheduler uses half-open intervals.
 /// Calendar source: https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml
 public enum TradingSchedule {
+    /// Allow a delayed provider response to settle, without polling throughout rest time.
+    public static let closingRefreshDuration: TimeInterval = 180
     private static var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(identifier: "Asia/Shanghai")!
@@ -29,13 +31,21 @@ public enum TradingSchedule {
     public static func isOpen(_ date: Date) -> Bool {
         sessions(date).contains { date >= $0.0 && date < $0.1 }
     }
-    /// Closing boundaries wake the app to change its display and schedule the next open,
-    /// without sending another quote request. Unsupported calendars deliberately pause.
-    public static func nextWake(after date: Date, interval: Int) -> Date? {
+    public static func closingBoundary(at date: Date) -> Date? {
+        sessions(date).map(\.1).first { date >= $0 && date < $0.addingTimeInterval(closingRefreshDuration) }
+    }
+    /// Closing boundaries always wake the app. Callers still missing the final quote
+    /// can request bounded retries before pausing until the next open.
+    public static func nextWake(after date: Date, interval: Int, awaitingClosingQuote: Bool = false) -> Date? {
         guard isCalendarSupported(date) else { return nil }
+        let delay = Double(max(5, min(300, interval)))
+        if awaitingClosingQuote, let close = closingBoundary(at: date) {
+            // Even a five-minute user interval must retry before this short window ends.
+            return min(date.addingTimeInterval(min(delay, 15)), close.addingTimeInterval(closingRefreshDuration))
+        }
         for (start, end) in sessions(date) {
             if date < start { return start }
-            if date < end { return min(date.addingTimeInterval(Double(max(5, min(300, interval)))), end) }
+            if date < end { return min(date.addingTimeInterval(delay), end) }
         }
         for offset in 1...370 {
             guard let next = calendar.date(byAdding: .day, value: offset, to: date), isCalendarSupported(next) else { return nil }

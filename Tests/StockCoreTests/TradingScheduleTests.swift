@@ -28,6 +28,30 @@ private func moment(_ text: String) -> Date { ISO8601DateFormatter().date(from: 
     #expect(TradingSchedule.nextWake(after: moment("2027-01-04T02:00:00Z"), interval: 15) == nil)
 }
 
+@Test(arguments: ["2026-10-23T03:30:00Z", "2026-10-23T07:00:00Z"])
+func closingRefreshWindowToleratesTimerDelayAndHasFixedDeadline(timestamp: String) {
+    let close = moment(timestamp)
+    #expect(TradingSchedule.closingBoundary(at: close.addingTimeInterval(-0.001)) == nil)
+    #expect(TradingSchedule.closingBoundary(at: close) == close)
+    #expect(TradingSchedule.closingBoundary(at: close.addingTimeInterval(179.999)) == close)
+    #expect(TradingSchedule.closingBoundary(at: close.addingTimeInterval(180)) == nil)
+    #expect(TradingSchedule.nextWake(after: close, interval: 15, awaitingClosingQuote: true) == close.addingTimeInterval(15))
+    #expect(TradingSchedule.nextWake(after: close, interval: 300, awaitingClosingQuote: true) == close.addingTimeInterval(15))
+    #expect(TradingSchedule.nextWake(after: close.addingTimeInterval(179), interval: 300, awaitingClosingQuote: true) == close.addingTimeInterval(180))
+    #expect(TradingSchedule.nextWake(after: close.addingTimeInterval(180), interval: 15, awaitingClosingQuote: true)
+        == TradingSchedule.nextWake(after: close.addingTimeInterval(180), interval: 15))
+    #expect(!TradingSchedule.isOpen(close) && !TradingSchedule.isOpen(close.addingTimeInterval(15)))
+}
+
+@Test func closingRefreshDoesNotPollHolidaysWeekendsOrUnsupportedCalendars() {
+    for text in ["2026-10-01T03:30:00Z", "2026-10-24T07:00:00Z", "2027-01-04T07:00:00Z", "2026-10-23T04:00:00Z"] {
+        let now = moment(text)
+        #expect(TradingSchedule.closingBoundary(at: now) == nil)
+        #expect(TradingSchedule.nextWake(after: now, interval: 15, awaitingClosingQuote: true)
+            == TradingSchedule.nextWake(after: now, interval: 15))
+    }
+}
+
 @Test func refreshIntervalMigratesAndRejectsInvalidPersistedValues() throws {
     let encoded = try JSONEncoder().encode(SavedState())
     var json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])

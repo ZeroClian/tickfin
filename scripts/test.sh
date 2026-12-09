@@ -15,3 +15,4 @@ swift test --build-system native --disable-sandbox --disable-xctest \
     --config-path "$test_root/config" --security-path "$test_root/security" \
     -Xswiftc -F -Xswiftc "$testing_frameworks" \
     -Xlinker "-F$testing_frameworks" -Xlinker -rpath -Xlinker "$testing_frameworks" "$@"
+python3 -B "$project_root/Tests/Terminal/test_refresh.py"

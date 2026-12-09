@@ -1,10 +1,9 @@
 import Foundation
 import CoreFoundation
-import StockCore
 
-enum QuoteServiceError: LocalizedError {
+package enum QuoteServiceError: LocalizedError {
     case response(Int), encoding, empty
-    var errorDescription: String? {
+    package var errorDescription: String? {
         switch self {
         case .response(let code): return "行情服务返回 HTTP \(code)，请稍后重试。"
         case .encoding: return "行情内容无法解码。"
@@ -13,12 +12,14 @@ enum QuoteServiceError: LocalizedError {
     }
 }
 
-protocol QuoteProviding {
+package protocol QuoteProviding {
     func fetch(_ symbols: [StockSymbol]) async throws -> [String: Quote]
 }
 
-struct QuoteService: QuoteProviding {
-    func fetch(_ symbols: [StockSymbol]) async throws -> [String: Quote] {
+package struct QuoteService: QuoteProviding {
+    package init() {}
+
+    package func fetch(_ symbols: [StockSymbol]) async throws -> [String: Quote] {
         guard !symbols.isEmpty else { return [:] }
         // Symbol validation keeps requests restricted to supported security identifiers.
         let ids = Array(Set(symbols.map(\.rawValue))).sorted()

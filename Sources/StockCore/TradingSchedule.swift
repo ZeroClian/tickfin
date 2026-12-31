@@ -1,7 +1,6 @@
 import Foundation
 
 /// Shanghai A-share continuous trading sessions; scheduler uses half-open intervals.
-/// Calendar source: https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml
 public enum TradingSchedule {
     /// Allow a delayed provider response to settle, without polling throughout rest time.
     public static let closingRefreshDuration: TimeInterval = 180
@@ -10,16 +9,26 @@ public enum TradingSchedule {
         value.timeZone = TimeZone(identifier: "Asia/Shanghai")!
         return value
     }
-    private static let holidays2026: Set<String> = {
-        let ranges: [(Int, ClosedRange<Int>)] = [(1, 1...3), (2, 15...23), (4, 4...6), (5, 1...5), (6, 19...21), (9, 25...27), (10, 1...7)]
-        return Set(ranges.flatMap { month, days in days.map { String(format: "2026-%02d-%02d", month, $0) } })
-    }()
+    // Only years with a published exchange calendar can be scheduled.
+    private static let holidayRanges: [Int: [(month: Int, days: ClosedRange<Int>)]] = [
+        // https://www.sse.com.cn/disclosure/announcement/general/c/c_20251222_10802507.shtml
+        2026: [(1, 1...3), (2, 15...23), (4, 4...6), (5, 1...5), (6, 19...21), (9, 25...27), (10, 1...7)],
+        // https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml
+        2027: [(1, 1...3), (2, 5...13), (4, 3...5), (5, 1...5), (6, 9...9), (9, 15...15), (10, 1...7)]
+    ]
+    private static func holidays(for date: Date) -> [(month: Int, days: ClosedRange<Int>)]? {
+        guard date.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        return holidayRanges[calendar.component(.year, from: date)]
+    }
     public static func isCalendarSupported(_ date: Date) -> Bool {
-        date.timeIntervalSinceReferenceDate.isFinite && calendar.component(.year, from: date) == 2026
+        holidays(for: date) != nil
     }
     public static func isTradingDay(_ date: Date) -> Bool {
-        guard isCalendarSupported(date) else { return false }
-        return (2...6).contains(calendar.component(.weekday, from: date)) && !holidays2026.contains(MarketClock.day(date))
+        guard let ranges = holidays(for: date) else { return false }
+        let parts = calendar.dateComponents([.weekday, .month, .day], from: date)
+        guard let weekday = parts.weekday, (2...6).contains(weekday),
+              let month = parts.month, let day = parts.day else { return false }
+        return !ranges.contains { $0.month == month && $0.days.contains(day) }
     }
     private static func sessions(_ date: Date) -> [(Date, Date)] {
         guard isTradingDay(date) else { return [] }

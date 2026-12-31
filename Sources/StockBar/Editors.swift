@@ -474,7 +474,7 @@ struct RefreshSettingsView: View {
                 }
                 Text(store.refreshDescription)
                 Text("5–300 秒；间隔越长，提醒可能越晚。午休、周末和节假日暂停自动刷新；手动刷新不受时段限制。")
-                Text("内置 2026 年交易日历，超出范围会暂停并提示更新。")
+                Text("内置 2026–2027 年交易日历，超出范围会暂停并提示更新。")
             }.font(.system(size: 10)).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 6)
         }.onAppear { interval = String(store.state.refreshIntervalSeconds) }

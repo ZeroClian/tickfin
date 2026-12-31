@@ -123,7 +123,7 @@ private func tempDirectory() -> URL { FileManager.default.temporaryDirectory.app
 }
 
 
-@MainActor @Test(arguments: ["2026-10-23T03:30:00Z", "2026-10-23T04:00:00Z", "2026-10-23T07:00:00Z", "2026-10-25T02:00:00Z", "2026-10-01T02:00:00Z", "2027-01-04T02:00:00Z"])
+@MainActor @Test(arguments: ["2026-10-23T03:30:00Z", "2026-10-23T04:00:00Z", "2026-10-23T07:00:00Z", "2026-10-25T02:00:00Z", "2026-10-01T02:00:00Z", "2027-01-01T02:00:00Z", "2028-01-04T02:00:00Z"])
 func manualRefreshFetchesOutsideSessionWithoutAlertsOrBackgroundPolling(timestamp: String) async throws {
     let directory = tempDirectory(); defer { try? FileManager.default.removeItem(at: directory) }
     let file = StateFile(url: directory.appendingPathComponent("state.json"))

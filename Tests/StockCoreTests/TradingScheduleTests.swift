@@ -20,12 +20,36 @@ private func moment(_ text: String) -> Date { ISO8601DateFormatter().date(from: 
         ("2026-10-23T03:30:00Z", 15, "2026-10-23T05:00:00Z"),
         ("2026-10-23T07:00:00Z", 15, "2026-10-26T01:30:00Z"),
         ("2026-09-30T07:00:00Z", 15, "2026-10-08T01:30:00Z"),
-        ("2026-10-26T01:29:59Z", 15, "2026-10-26T01:30:00Z")
+        ("2026-10-26T01:29:59Z", 15, "2026-10-26T01:30:00Z"),
+        ("2026-12-31T07:00:00Z", 15, "2027-01-04T01:30:00Z")
     ] {
         #expect(TradingSchedule.nextWake(after: moment(input), interval: interval) == moment(expected))
     }
-    #expect(!TradingSchedule.isCalendarSupported(moment("2027-01-04T02:00:00Z")))
-    #expect(TradingSchedule.nextWake(after: moment("2027-01-04T02:00:00Z"), interval: 15) == nil)
+}
+
+@Test func holidaysAndMakeupWeekendsResumeAtNextShanghaiOpenIn2027() {
+    for (closed, reopens) in [
+        ("01-01", "01-04"), ("01-31", "02-01"), ("02-05", "02-15"), ("02-14", "02-15"),
+        ("04-03", "04-06"), ("05-01", "05-06"), ("05-08", "05-10"), ("06-09", "06-10"),
+        ("09-15", "09-16"), ("09-26", "09-27"), ("10-01", "10-08"), ("10-09", "10-11")
+    ] {
+        let holiday = moment("2027-\(closed)T02:00:00Z")
+        let open = moment("2027-\(reopens)T01:30:00Z")
+        #expect(!TradingSchedule.isTradingDay(holiday))
+        #expect(TradingSchedule.nextWake(after: holiday, interval: 15) == open)
+        #expect(TradingSchedule.isOpen(open))
+    }
+}
+
+@Test func calendarCoverageEndsAtShanghaiNewYear() {
+    let lastClose = moment("2027-12-31T07:00:00Z")
+    #expect(TradingSchedule.closingBoundary(at: lastClose) == lastClose)
+    #expect(TradingSchedule.nextWake(after: lastClose, interval: 15) == nil)
+    #expect(TradingSchedule.isCalendarSupported(moment("2027-12-31T15:59:59Z")))
+    #expect(!TradingSchedule.isCalendarSupported(moment("2027-12-31T16:00:00Z")))
+    let unsupported = moment("2028-01-04T02:00:00Z")
+    #expect(!TradingSchedule.isTradingDay(unsupported))
+    #expect(TradingSchedule.nextWake(after: unsupported, interval: 15) == nil)
 }
 
 @Test(arguments: ["2026-10-23T03:30:00Z", "2026-10-23T07:00:00Z"])
@@ -44,7 +68,7 @@ func closingRefreshWindowToleratesTimerDelayAndHasFixedDeadline(timestamp: Strin
 }
 
 @Test func closingRefreshDoesNotPollHolidaysWeekendsOrUnsupportedCalendars() {
-    for text in ["2026-10-01T03:30:00Z", "2026-10-24T07:00:00Z", "2027-01-04T07:00:00Z", "2026-10-23T04:00:00Z"] {
+    for text in ["2026-10-01T03:30:00Z", "2026-10-24T07:00:00Z", "2027-06-09T07:00:00Z", "2028-01-04T07:00:00Z", "2026-10-23T04:00:00Z"] {
         let now = moment(text)
         #expect(TradingSchedule.closingBoundary(at: now) == nil)
         #expect(TradingSchedule.nextWake(after: now, interval: 15, awaitingClosingQuote: true)
